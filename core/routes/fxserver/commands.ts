@@ -20,6 +20,7 @@ export default async function FXServerCommands(ctx: AuthedCtx) {
     }
     const action = ctx.request.body.action;
     const parameter = ctx.request.body.parameter;
+    const confirmed = ctx.request.body.confirmed === true || ctx.request.body.confirmed === 'true';
 
     //Ignore commands when the server is offline
     if (!txCore.fxRunner.child?.isAlive) {
@@ -91,6 +92,7 @@ export default async function FXServerCommands(ctx: AuthedCtx) {
     //==============================================
     } else if (action == 'restart_res') {
         if (!ensurePermission(ctx, 'commands.resources')) return false;
+        if (needsPlayerConfirmation(ctx, action, parameter, confirmed)) return;
         ctx.admin.logAction(`Restarted resource "${parameter}"`);
         txCore.fxRunner.sendCommand('restart', [parameter], ctx.admin.name);
         return ctx.send<ApiToastResp>({
@@ -101,6 +103,7 @@ export default async function FXServerCommands(ctx: AuthedCtx) {
     //==============================================
     } else if (action == 'start_res') {
         if (!ensurePermission(ctx, 'commands.resources')) return false;
+        if (needsPlayerConfirmation(ctx, action, parameter, confirmed)) return;
         ctx.admin.logAction(`Started resource "${parameter}"`);
         txCore.fxRunner.sendCommand('start', [parameter], ctx.admin.name);
         return ctx.send<ApiToastResp>({
@@ -111,6 +114,7 @@ export default async function FXServerCommands(ctx: AuthedCtx) {
     //==============================================
     } else if (action == 'ensure_res') {
         if (!ensurePermission(ctx, 'commands.resources')) return false;
+        if (needsPlayerConfirmation(ctx, action, parameter, confirmed)) return;
         ctx.admin.logAction(`Ensured resource "${parameter}"`);
         txCore.fxRunner.sendCommand('ensure', [parameter], ctx.admin.name);
         return ctx.send<ApiToastResp>({
@@ -121,6 +125,7 @@ export default async function FXServerCommands(ctx: AuthedCtx) {
     //==============================================
     } else if (action == 'stop_res') {
         if (!ensurePermission(ctx, 'commands.resources')) return false;
+        if (needsPlayerConfirmation(ctx, action, parameter, confirmed)) return;
         ctx.admin.logAction(`Stopped resource "${parameter}"`);
         txCore.fxRunner.sendCommand('stop', [parameter], ctx.admin.name);
         return ctx.send<ApiToastResp>({
@@ -149,6 +154,25 @@ export default async function FXServerCommands(ctx: AuthedCtx) {
 
 
 //================================================================
+/**
+ * When enabled, resource actions need an extra UI confirmation while players are online.
+ * If so, sends the `confirm_required` response and returns true.
+ */
+function needsPlayerConfirmation(ctx: AuthedCtx, action: string, resource: string, confirmed: boolean) {
+    if (!txConfig.server.confirmDangerousActions || confirmed) return false;
+    const playerCount = txCore.fxPlayerlist.onlineCount;
+    if (playerCount <= 0) return false;
+    ctx.send({
+        type: 'confirm_required',
+        playerCount,
+        serverName: txConfig.general.serverName,
+        action,
+        resource,
+    });
+    return true;
+}
+
+
 /**
  * Wrapper function to check permission and give output if denied
  */

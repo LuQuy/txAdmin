@@ -25,6 +25,23 @@ export default async function FXServerControls(ctx: AuthedCtx) {
         });
     }
 
+    //Players online protection (stop/restart)
+    //NOTE: precheck never executes the action, just reports if the extra confirmation is required
+    const precheck = ctx.request.body.precheck === true || ctx.request.body.precheck === 'true';
+    const confirmed = ctx.request.body.confirmed === true || ctx.request.body.confirmed === 'true';
+    const isDangerous = action === 'restart' || (action === 'stop' && !txCore.fxRunner.isIdle);
+    const playerCount = txCore.fxPlayerlist.onlineCount;
+    const needsConfirm = isDangerous && txConfig.server.confirmDangerousActions && playerCount > 0;
+    if (needsConfirm && (precheck || !confirmed)) {
+        return ctx.send({
+            type: 'confirm_required',
+            playerCount,
+            serverName: txConfig.general.serverName,
+        });
+    } else if (precheck) {
+        return ctx.send({ type: 'no_confirm_required' });
+    }
+
     if (action === 'restart') {
         ctx.admin.logCommand('RESTART SERVER');
 

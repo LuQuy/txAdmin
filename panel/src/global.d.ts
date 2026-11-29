@@ -6,6 +6,14 @@ type OpenAccountModalMessage = { type: 'openAccountModal' };
 type OpenPlayerModalMessage = { type: 'openPlayerModal', ref: PlayerModalRefType };
 type navigateToPageMessage = { type: 'navigateToPage', href: string };
 type liveConsoleSearchHotkeyMessage = { type: 'liveConsoleSearchHotkey', action: string };
+export type ConfirmResourceActionMessage = {
+    type: 'confirmResourceAction';
+    requestId: string;
+    playerCount: number;
+    serverName: string;
+    resource: string;
+    actionLabel: string;
+};
 type globalHotkeyMessage = {
     type: 'globalHotkey';
     action: GlobalHotkeyAction;
@@ -30,5 +38,6 @@ export declare global {
         | MessageEvent<OpenPlayerModalMessage>
         | MessageEvent<navigateToPageMessage>
         | MessageEvent<liveConsoleSearchHotkeyMessage>
-        | MessageEvent<globalHotkeyMessage>;
+        | MessageEvent<globalHotkeyMessage>
+        | MessageEvent<ConfirmResourceActionMessage>;
 }

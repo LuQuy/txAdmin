@@ -185,6 +185,7 @@ export const pageConfigs = {
     dataPath: getPageConfig('server', 'dataPath'),
     restarterSchedule: getPageConfig('restarter', 'schedule'),
     quietMode: getPageConfig('server', 'quiet'),
+    confirmDangerousActions: getPageConfig('server', 'confirmDangerousActions'),
 
     cfgPath: getPageConfig('server', 'cfgPath', true),
     startupArgs: getPageConfig('server', 'startupArgs', true),
@@ -405,6 +406,20 @@ export default function ConfigCardFxserver({ cardCtx, pageCtx }: SettingsCardPro
                         <br />
                         <span className="text-warning-inline">{window.txConsts.hostConfigSource}: This setting is locked and cannot be changed.</span>
                     </>)}
+                </SettingItemDesc>
+            </SettingItem>
+            <SettingItem label="Players Online Protection">
+                <SwitchText
+                    id={cfg.confirmDangerousActions.eid}
+                    checkedLabel="Enabled"
+                    uncheckedLabel="Disabled"
+                    checked={states.confirmDangerousActions}
+                    onCheckedChange={cfg.confirmDangerousActions.state.set}
+                    disabled={pageCtx.isReadOnly}
+                />
+                <SettingItemDesc>
+                    When there are players online, stopping/restarting the server or starting/stopping/restarting a resource requires an extra confirmation with a 5 seconds delay. <br />
+                    Commands typed in the Live Console (e.g. <InlineCode>ensure</InlineCode>) are not affected.
                 </SettingItemDesc>
             </SettingItem>
 

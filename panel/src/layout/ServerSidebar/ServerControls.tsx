@@ -10,6 +10,18 @@ import { ApiTimeout, useBackendApi } from '@/hooks/fetch';
 import { useCloseAllSheets } from '@/hooks/sheets';
 import { useAdminPerms } from '@/hooks/auth';
 import { TxConfigState } from '@shared/enums';
+import { useOpenPlayersOnlineConfirm } from '@/hooks/resourceActionConfirm';
+import { txToast } from '@/components/TxToaster';
+
+
+type PlayersOnlineConfirmResp = {
+    type: 'confirm_required';
+    playerCount: number;
+    serverName: string;
+};
+const isConfirmRequiredResp = (data: any): data is PlayersOnlineConfirmResp => {
+    return data?.type === 'confirm_required';
+}
 
 
 const controlButtonsVariants = cva(
@@ -39,6 +51,7 @@ export default function ServerControls() {
     const fxRunnerState = useAtomValue(fxRunnerStateAtom);
     const openConfirmDialog = useOpenConfirmDialog();
     const openPromptDialog = useOpenPromptDialog();
+    const openPlayersOnlineConfirm = useOpenPlayersOnlineConfirm();
     const closeAllSheets = useCloseAllSheets();
     const { hasPerm } = useAdminPerms();
     const fxsControlApi = useBackendApi({
@@ -57,23 +70,59 @@ export default function ServerControls() {
             restart: 'Restarting server',
         }
         const toastLoadingMessage = `${messageMap[action]}...`;
-        const callApi = () => {
+        const actionLabel = action === 'stop' ? 'Stop' : 'Restart';
+
+        //Attention dialog for when there are players online (server.confirmDangerousActions)
+        const openPlayersConfirm = (data: PlayersOnlineConfirmResp) => {
+            openPlayersOnlineConfirm({
+                playerCount: data.playerCount,
+                serverName: data.serverName,
+                actionLabel,
+                subject: 'server',
+                target: 'the server',
+                confirmLabel: `${actionLabel} Server`,
+                onConfirm: () => callApi(true),
+            });
+        }
+
+        const callApi = (confirmed = false) => {
             closeAllSheets();
             fxsControlApi({
-                data: { action },
+                data: { action, confirmed },
                 toastLoadingMessage,
                 timeout: ApiTimeout.LONG,
+                success: (data, toastId) => {
+                    //Safety net: players joined after the precheck
+                    if (isConfirmRequiredResp(data)) {
+                        if (toastId) txToast.dismiss(toastId);
+                        openPlayersConfirm(data);
+                    }
+                },
             });
         }
         if (action === 'start') {
             callApi();
-        } else {
-            openConfirmDialog({
-                title: messageMap[action],
-                message: `Are you sure you want to ${action} the server?`,
-                onConfirm: callApi,
-            });
+            return;
         }
+
+        //Ask the server if there are players online that require the extra confirmation
+        fxsControlApi({
+            data: { action, precheck: true },
+            success: (data) => {
+                if (isConfirmRequiredResp(data)) {
+                    openPlayersConfirm(data);
+                } else if (data?.type === 'no_confirm_required') {
+                    openConfirmDialog({
+                        title: messageMap[action],
+                        message: `Are you sure you want to ${action} the server?`,
+                        onConfirm: () => callApi(true),
+                    });
+                } else if (typeof data?.type === 'string' && typeof data?.msg === 'string') {
+                    //Error (eg. no permission)
+                    txToast.error(data.msg);
+                }
+            },
+        });
     }
     const handleStartStop = () => {
         handleServerControl(fxRunnerState.isIdle ? 'start' : 'stop');

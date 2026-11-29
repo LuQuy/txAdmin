@@ -48,6 +48,7 @@ type ConfirmDialogType = {
     cancelLabel?: string;
     actionLabel?: string;
     confirmBtnVariant?: VariantProps<typeof buttonVariants>['variant'];
+    confirmCooldownSecs?: number; //disables the confirm button for N seconds after opening
     onConfirm: () => void;
     onCancel?: () => void;
 }

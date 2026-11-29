@@ -22,6 +22,7 @@ import BreakpointDebugger from './BreakpointDebugger';
 import ActionModal from './ActionModal/ActionModal';
 import { useEffect } from 'react';
 import { actionModalUrlParam, useOpenActionModal } from '@/hooks/actionModal';
+import { useResourceActionConfirm } from '@/hooks/resourceActionConfirm';
 
 
 export default function MainShell() {
@@ -30,6 +31,7 @@ export default function MainShell() {
     const openPlayerModal = useOpenPlayerModal();
     const openActionModal = useOpenActionModal();
     const toggleTheme = useToggleTheme();
+    const handleResourceActionConfirm = useResourceActionConfirm();
 
     //Listener for messages from child iframes (legacy routes) or other sources
     useEventListener('message', (e: TxMessageEvent) => {
@@ -43,6 +45,8 @@ export default function MainShell() {
             setLocation(e.data.href);
         } else if (e.data.type === 'globalHotkey' && e.data.action === 'toggleLightMode') {
             toggleTheme();
+        } else if (e.data.type === 'confirmResourceAction') {
+            handleResourceActionConfirm(e as MessageEvent<typeof e.data>);
         }
     });
 

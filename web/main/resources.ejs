@@ -247,14 +247,17 @@
 
 
     //============================================== Start/Stop/Restart buttons
-    function btnCommand(action, parameter) {
+    function btnCommand(action, parameter, label, confirmed = false) {
         const notify = $.notify({ message: '<p class="text-center">Executing Command...</p>' }, {});
         txAdminAPI({
             type: "POST",
             url: '/fxserver/commands',
-            data: { action, parameter },
+            data: { action, parameter, confirmed },
             success: function (data) {
-                if(data.type !== 'error'){
+                if (data.type === 'confirm_required') {
+                    notify.close();
+                    openResConfirmModal(data, label);
+                } else if(data.type !== 'error'){
                     window.location.reload(true);
                 }else{
                     notify.update('progress', 0);
@@ -268,6 +271,43 @@
                 notify.update('message', message);
             }
         });
+    }
+
+    //============================================== Players online confirmation
+    // The dialog is rendered by the parent panel (same design as the rest of the app),
+    // which replies with `resourceActionConfirmed` if the admin confirms.
+    const pendingResConfirms = new Map();
+    window.addEventListener('message', (e) => {
+        if (e.origin !== window.location.origin || e.source !== window.parent) return;
+        if (e.data?.type !== 'resourceActionConfirmed') return;
+        const pending = pendingResConfirms.get(e.data.requestId);
+        if (!pending) return;
+        pendingResConfirms.delete(e.data.requestId);
+        btnCommand(pending.action, pending.resource, pending.label, true);
+    });
+
+    async function openResConfirmModal(data, label) {
+        const actionLabel = label || 'Change';
+        if (window.parent === window) {
+            //Fallback if not inside the panel
+            const count = parseInt(data.playerCount) || 0;
+            const confirmed = await txAdminConfirm({
+                title: `${actionLabel} resource with players online?`,
+                content: `There are currently <strong>${count}</strong> player(s) online. Make sure you are on the correct server!`,
+            });
+            if (confirmed) btnCommand(data.action, data.resource, label, true);
+            return;
+        }
+        const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        pendingResConfirms.set(requestId, { action: data.action, resource: data.resource, label });
+        window.parent.postMessage({
+            type: 'confirmResourceAction',
+            requestId,
+            playerCount: data.playerCount,
+            serverName: data.serverName,
+            resource: data.resource,
+            actionLabel,
+        }, window.location.origin);
     }
 
     //============================================== Search function
@@ -343,7 +383,8 @@
                 e.preventDefault();
                 const resAction = e.currentTarget.dataset.resaction;
                 const resName = decodeURIComponent(e.currentTarget.dataset.resname);
-                btnCommand(resAction, resName);
+                const label = e.currentTarget.textContent.trim();
+                btnCommand(resAction, resName, label);
             };
         }
 

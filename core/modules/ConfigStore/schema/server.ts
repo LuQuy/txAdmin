@@ -45,6 +45,13 @@ const quiet = typeDefinedConfig({
     fixer: SYM_FIXER_DEFAULT,
 });
 
+const confirmDangerousActions = typeDefinedConfig({
+    name: 'Confirm Dangerous Actions With Players Online',
+    default: true,
+    validator: z.boolean(),
+    fixer: SYM_FIXER_DEFAULT,
+});
+
 const shutdownNoticeDelayMs = typeDefinedConfig({
     name: 'Shutdown Notice Delay',
     default: 5000,
@@ -67,6 +74,7 @@ export default {
     onesync,
     autoStart,
     quiet,
+    confirmDangerousActions,
     shutdownNoticeDelayMs,
     restartSpawnDelayMs,
 } as const;
